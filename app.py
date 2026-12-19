@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import html
@@ -153,6 +153,50 @@ def score_cohort(
     }
 
 
+HTML_TEMPLATE = """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Churn Advisory Simulator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; background: #0f172a; color: #e2e8f0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card { background: #1e293b; padding: 1rem; border-radius: 10px; border: 1px solid #334155; }
+    .kpi { font-size: 1.4rem; font-weight: 700; color: #38bdf8; }
+    form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; background: #1e293b; padding: 1rem; border-radius: 10px; }
+    label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 0.25rem; }
+    input, button { padding: 0.45rem 0.7rem; border-radius: 6px; border: 1px solid #475569; }
+    button { background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+    th, td { padding: 0.5rem; border-bottom: 1px solid #334155; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Customer Churn &amp; Revenue-at-Risk Advisory Demo</h1>
+  <p>Rows: <strong>__ROWS__</strong> | Churn: <strong>__CHURN__%</strong> | Lost MRR: <strong>__LOST_MRR__</strong></p>
+  <form method="get" action="/">
+    <label>Threshold<input name="threshold" type="number" step="0.05" value="__THRESHOLD__"></label>
+    <label>Quantile<input name="quantile" type="number" step="0.05" value="__QUANTILE__"></label>
+    <label>Cost/Contact<input name="cost" type="number" step="1" value="__COST__"></label>
+    <label>Save Rate<input name="save_rate" type="number" step="0.05" value="__SAVE_RATE__"></label>
+    <label>Horizon<input name="horizon" type="number" step="1" value="__HORIZON__"></label>
+    <button type="submit">Simulate ROI</button>
+  </form>
+  <div class="grid">
+    <div class="card"><div>Targeted</div><div class="kpi">__TARGETED__</div></div>
+    <div class="card"><div>Cost</div><div class="kpi">__CAMPAIGN_COST__</div></div>
+    <div class="card"><div>Saved</div><div class="kpi">__SAVED__</div></div>
+    <div class="card"><div>Net</div><div class="kpi">__NET__</div></div>
+    <div class="card"><div>ROI</div><div class="kpi">__ROI__x</div></div>
+  </div>
+  <h2>Tier Distribution</h2>
+  <table><thead><tr><th>Tier</th><th>Customers</th></tr></thead><tbody>__TIER_ROWS__</tbody></table>
+  <h2>Top 10 Accounts by MRR at Risk</h2>
+  <table><thead><tr><th>Contract</th><th>Tenure</th><th>Charges</th><th>Prob</th><th>MRR Risk</th><th>Tier</th></tr></thead><tbody>__TOP_ROWS__</tbody></table>
+</body>
+</html>"""
+
+
 def render_html(params: dict, payload: dict) -> str:
     roi = payload["roi"]
     tier_rows = "".join(
@@ -170,42 +214,82 @@ def render_html(params: dict, payload: dict) -> str:
         "</tr>"
         for r in payload["top_accounts"]
     )
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>Churn Advisory Simulator</title>
-  <style>
-    body {{ font-family: system-ui, sans-serif; margin: 2rem; background: #0f172a; color: #e2e8f0; }}
-    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin: 1rem 0; }}
-    .card {{ background: #1e293b; padding: 1rem; border-radius: 10px; border: 1px solid #334155; }}
-    .kpi {{ font-size: 1.4rem; font-weight: 700; color: #38bdf8; }}
-    form {{ display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; background: #1e293b; padding: 1rem; border-radius: 10px; }}
-    label {{ display: flex; flex-direction: column; font-size: 0.85rem; gap: 0.25rem; }}
-    input, button {{ padding: 0.45rem 0.7rem; border-radius: 6px; border: 1px solid #475569; }}
-    button {{ background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; }}
-    table {{ width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }}
-    th, td {{ padding: 0.5rem; border-bottom: 1px solid #334155; text-align: left; }}
-  </style>
-</head>
-<body>
-  <h1>Customer Churn &amp; Revenue-at-Risk Advisory Demo</h1>
-  <p>Rows: <strong>{payload['rows']:,}</strong> | Churn: <strong>{payload['baseline_churn_rate']}%</strong> | Lost MRR: <strong>{payload['baseline_lost_mrr']:,.2f}</strong></p>
-  <form method="get" action="/">
-    <label>Threshold<input name="threshold" type="number" step="0.05" value="{params['threshold']}"></label>
-    <label>Quantile<input name="quantile" type="number" step="0.05" value="{params['quantile']}"></label>
-    <label>Cost/Contact<input name="cost" type="number" step="1" value="{params['cost']}"></label>
-    <label>Save Rate<input name="save_rate" type="number" step="0.05" value="{params['save_rate']}"></label>
-    <label>Horizon<input name="horizon" type="number" step="1" value="{params['horizon']}"></label>
-    <button type="submit">Simulate ROI</button>
-  </form>
-  <div class="grid">
-    <div class="card"><div>Targeted</div><div class="kpi">{int(roi['targeted_customers']):,}</div></div>
-    <div class="card"><div>Cost</div><div class="kpi">{roi['campaign_cost']:,.2f}</div></div>
-    <div class="card"><div>Saved</div><div class="kpi">{roi['horizon_revenue_saved']:,.2f}</div></div>
-    <div class="card"><div>Net</div><div class="kpi">{roi['net_benefit']:,.2f}</div></div>
-    <div class="card"><div>ROI</div><div class="kpi">{roi['roi_multiple']}x</div></div>
-  </div>
-  <h2>Tier Distribution</h2>
-  <table><thead><tr><th>Tier</th><th>Customers</th></tr></thead><tbody>{tier_rows}</tbody></table>
-  <h2>
+    replacements = {
+        "__ROWS__": f"{payload['rows']:,}",
+        "__CHURN__": f"{payload['baseline_churn_rate']}",
+        "__LOST_MRR__": f"{payload['baseline_lost_mrr']:,.2f}",
+        "__THRESHOLD__": f"{params['threshold']}",
+        "__QUANTILE__": f"{params['quantile']}",
+        "__COST__": f"{params['cost']}",
+        "__SAVE_RATE__": f"{params['save_rate']}",
+        "__HORIZON__": f"{params['horizon']}",
+        "__TARGETED__": f"{int(roi['targeted_customers']):,}",
+        "__CAMPAIGN_COST__": f"{roi['campaign_cost']:,.2f}",
+        "__SAVED__": f"{roi['horizon_revenue_saved']:,.2f}",
+        "__NET__": f"{roi['net_benefit']:,.2f}",
+        "__ROI__": f"{roi['roi_multiple']}",
+        "__TIER_ROWS__": tier_rows,
+        "__TOP_ROWS__": top_rows,
+    }
+    page = HTML_TEMPLATE
+    for key, val in replacements.items():
+        page = page.replace(key, val)
+    return page
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8501)
+    args = parser.parse_args()
+    df = load_portfolio_data()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            qs = parse_qs(parsed.query)
+            params = {
+                "threshold": float(qs.get("threshold", ["0.50"])[0]),
+                "quantile": float(qs.get("quantile", ["0.70"])[0]),
+                "cost": float(qs.get("cost", ["10.0"])[0]),
+                "save_rate": float(qs.get("save_rate", ["0.25"])[0]),
+                "horizon": int(qs.get("horizon", ["6"])[0]),
+            }
+            payload = score_cohort(
+                df,
+                params["threshold"],
+                params["quantile"],
+                params["cost"],
+                params["save_rate"],
+                params["horizon"],
+            )
+            if parsed.path == "/api/summary":
+                body = json.dumps(payload).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            body = render_html(params, payload).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args) -> None:
+            return
+
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"Advisory demo running at http://{args.host}:{args.port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

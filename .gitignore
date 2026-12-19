@@ -1,0 +1,11 @@
+﻿__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+env/
+*.egg-info/
+data/*.csv
+!data/.gitkeep
+outputs/*.csv
+outputs/*.png
+!outputs/.gitkeep
